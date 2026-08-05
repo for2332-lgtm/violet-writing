@@ -415,20 +415,25 @@ function wireSolve(p,st){
       renderStage();
     });
   });
-  // placed token: tap=remove, longpress/dblclick=transform
+  // placed token: single tap=remove, long-press OR double-tap=transform
   [...stageEl.querySelectorAll('.tok')].forEach(el=>{
     const ti=+el.dataset.ti;
-    let timer=null,longFired=false;
-    const start=()=>{longFired=false;timer=setTimeout(()=>{longFired=true;openTransform(p,st,ti);},480);};
-    const cancel=()=>{if(timer){clearTimeout(timer);timer=null;}};
-    el.addEventListener('pointerdown',e=>{start();});
-    el.addEventListener('pointerup',e=>{cancel();});
+    let pressTimer=null,longFired=false,clickTimer=null,clicks=0;
+    const start=()=>{longFired=false;pressTimer=setTimeout(()=>{longFired=true;openTransform(p,st,ti);},450);};
+    const cancel=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+    el.addEventListener('pointerdown',start);
+    el.addEventListener('pointerup',cancel);
     el.addEventListener('pointerleave',cancel);
     el.addEventListener('pointercancel',cancel);
-    el.addEventListener('dblclick',e=>{e.preventDefault();longFired=true;openTransform(p,st,ti);});
     el.addEventListener('click',e=>{
-      if(longFired){longFired=false;return;}
-      removeToken(st,ti);renderStage();
+      e.preventDefault();
+      if(longFired){longFired=false;return;}   // long-press already handled it
+      clicks++;
+      if(clicks===1){
+        clickTimer=setTimeout(()=>{clicks=0;removeToken(st,ti);renderStage();},260); // wait for possible 2nd tap
+      }else{
+        clearTimeout(clickTimer);clicks=0;openTransform(p,st,ti); // double tap -> transform
+      }
     });
   });
   const add=document.getElementById('addTok');
