@@ -180,7 +180,11 @@
   /* pfoot */
   .pfoot{display:flex;justify-content:space-between;font-size:10px;color:#9485AE;border-top:1px solid var(--line);padding-top:9px;margin-top:20px;}
   .pfoot .serif{letter-spacing:2px;color:var(--deep);}
-  .foot-note{margin-top:16px;font-size:11px;color:#9485AE;text-align:center;}
+  .foot-note{margin-top:16px;font-size:11px;color:#9485AE;text-align:center;line-height:1.7;}
+  .reset-link{color:var(--deep);font-weight:700;text-decoration:underline;cursor:pointer;}
+  .resume-toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-24px);opacity:0;transition:all .35s ease;z-index:80;background:var(--deepest);color:#fff;font-size:13px;font-weight:600;padding:10px 18px;border-radius:22px;box-shadow:0 6px 20px rgba(77,45,122,.35);white-space:nowrap;}
+  .resume-toast.show{opacity:1;transform:translate(-50%,0);}
+  .resume-toast b{color:#EAD9F5;}
 
   /* ===== 깜지(handwriting) ===== */
   .kkam-wrap{}
@@ -234,7 +238,7 @@
   <div id="stage" style="margin-top:18px"></div>
   <div class="pfoot"><span class="serif">OASIS · VIOLET SYNTAX</span><span id="pfootSet">산본고 서술형</span></div>
  </div>
- <div class="foot-note">최대 5회 시도 후 정답·해설이 공개됩니다. 1트라이 오답은 회차 끝 손글씨 깜지로 이어집니다.</div>
+ <div class="foot-note">최대 5회 시도 후 정답·해설이 공개됩니다. 1트라이 오답은 회차 끝 손글씨 깜지로 이어집니다.<br>진행 상황은 이 기기에 자동 저장돼요 — 나갔다 와도 이어서 할 수 있어요. <a id="resetBtn" class="reset-link">처음부터 다시하기</a></div>
 </div>
 <div id="popRoot"></div>
 
@@ -334,6 +338,29 @@ const popRoot=document.getElementById('popRoot');
 function gidx(p){return PROBLEMS.indexOf(p);}
 function setOf(i){return Math.floor(i/SET_SIZE);}
 
+/* ---------- progress persistence (이어서 하기) ---------- */
+const LSKEY='violet_progress_v1';
+function saveProgress(){
+  try{
+    const data={v:1,n:PROBLEMS.length,curSet,cur,state:state.map(s=>({
+      tryNum:s.tryNum,attempts:s.attempts,solved:s.solved,revealed:s.revealed,
+      react:s.react,firstTryWrong:s.firstTryWrong,placed:s.placed,usedBank:s.usedBank
+    }))};
+    localStorage.setItem(LSKEY,JSON.stringify(data));
+  }catch(e){}
+}
+function loadProgress(){
+  try{
+    const raw=localStorage.getItem(LSKEY);if(!raw)return false;
+    const d=JSON.parse(raw);if(!d||d.n!==PROBLEMS.length)return false;
+    d.state.forEach((s,i)=>{if(state[i])Object.assign(state[i],s);});
+    curSet=Math.min(Math.max(d.curSet||0,0),SETS.length-1);
+    cur=Math.min(Math.max(d.cur||0,0),PROBLEMS.length-1);
+    return state.some(s=>(s.attempts&&s.attempts.length)||s.solved||s.revealed);
+  }catch(e){return false;}
+}
+function resetProgress(){try{localStorage.removeItem(LSKEY);}catch(e){}location.reload();}
+
 /* ---------- nav ---------- */
 function setDone(si){return SETS[si].every(p=>{const st=state[gidx(p)];return st.solved||st.revealed;});}
 function renderNav(){
@@ -362,6 +389,7 @@ function renderNav(){
 
 /* ---------- solve view ---------- */
 function renderStage(){
+  saveProgress();
   if(view==='kkam'){renderKkam();return;}
   if(view==='comp'){renderComp();return;}
   const p=PROBLEMS[cur],st=state[cur];
@@ -636,8 +664,23 @@ function renderComp(wrongs,thumbs){
   document.getElementById('backBtn2').addEventListener('click',()=>{view='solve';cur=gidx(SETS[curSet][0]);renderNav();renderStage();window.scrollTo({top:0,behavior:'smooth'});});
   window.scrollTo({top:0,behavior:'smooth'});
 }
+/* resume toast + reset */
+function showResume(){
+  const t=document.createElement('div');t.className='resume-toast';
+  t.innerHTML='↩️ 지난 진행을 불러왔어요 · <b>'+setName(curSet)+' '+PROBLEMS[cur].id+'번</b>부터 이어서';
+  document.body.appendChild(t);
+  setTimeout(()=>t.classList.add('show'),50);
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),400);},4200);
+}
+function wireReset(){
+  const r=document.getElementById('resetBtn');
+  if(r) r.addEventListener('click',()=>{ if(confirm('지금까지의 진행 상황을 모두 지우고 처음부터 다시 시작할까요?')) resetProgress(); });
+}
+
 /* boot */
-renderNav();renderStage();
+const _restored=loadProgress();
+renderNav();renderStage();wireReset();
+if(_restored) showResume();
 </script>
 </body>
 </html>
